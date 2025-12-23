@@ -1,0 +1,1101 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title> SKU 卖点/短标题智能生成工具 （京喜）</title>
+    
+    <!-- React & ReactDOM -->
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    
+    <!-- Babel for JSX -->
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- SheetJS for Excel processing -->
+    <script src="https://cdn.sheetjs.com/xlsx-latest/package/dist/xlsx.full.min.js"></script>
+
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <style>
+        body { font-family: 'Inter', system-ui, -apple-system, sans-serif; background-color: #f3f4f6; }
+        .glass-panel { background: rgba(255, 255, 255, 0.95); backdrop-filter: blur(10px); border: 1px solid rgba(255, 255, 255, 0.2); }
+        .animate-pulse-fast { animation: pulse 1.5s cubic-bezier(0.4, 0, 0.6, 1) infinite; }
+        .scrollbar-hide::-webkit-scrollbar { display: none; }
+        .scrollbar-hide { -ms-overflow-style: none; scrollbar-width: none; }
+        @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: .5; } }
+        /* Custom scrollbar for logs */
+        .log-scroll::-webkit-scrollbar { width: 6px; }
+        .log-scroll::-webkit-scrollbar-track { background: #1f2937; }
+        .log-scroll::-webkit-scrollbar-thumb { background: #4b5563; border-radius: 3px; }
+        .log-scroll::-webkit-scrollbar-thumb:hover { background: #6b7280; }
+        
+        /* Range Slider Styling */
+        input[type=range] { -webkit-appearance: none; background: transparent; }
+        input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; height: 16px; width: 16px; border-radius: 50%; background: #9333ea; margin-top: -6px; box-shadow: 0 1px 3px rgba(0,0,0,0.3); }
+        input[type=range]::-webkit-slider-runnable-track { width: 100%; height: 4px; background: #e5e7eb; border-radius: 2px; }
+        input[type=range]:focus { outline: none; }
+        
+        textarea { resize: vertical; }
+
+        .radio-card { transition: all 0.2s; }
+        .radio-card:hover { border-color: #9333ea; background-color: #fbf5ff; }
+        .radio-card.selected { border-color: #9333ea; background-color: #f3e8ff; color: #6b21a8; }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect, useRef } = React;
+
+        // 图标组件
+        const IconUpload = () => <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>;
+        const IconDownload = () => <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>;
+        const IconSparkles = () => <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z"/></svg>;
+        const IconFileSpreadsheet = () => <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"/><polyline points="14 2 14 8 20 8"/><path d="M8 13h2"/><path d="M8 17h2"/><path d="M14 13h2"/><path d="M14 17h2"/></svg>;
+        const IconKey = () => <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"/></svg>;
+        const IconTerminal = () => <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>;
+        const IconCopy = () => <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>;
+        const IconWifi = () => <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12.55a11 11 0 0 1 14.08 0"/><path d="M1.42 9a16 16 0 0 1 21.16 0"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><line x1="12" y1="20" x2="12.01" y2="20"/></svg>;
+        const IconZap = () => <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>;
+        const IconStop = () => <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/></svg>;
+        const IconEdit = () => <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>;
+        const IconRefresh = () => <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 2v6h-6"/><path d="M3 12a9 9 0 0 1 15-6.7L21 8"/><path d="M3 22v-6h6"/><path d="M21 12a9 9 0 0 1-15 6.7L3 16"/></svg>;
+        const IconTag = () => <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 2H2v10l9.29 9.29c.94.94 2.48.94 3.42 0l6.58-6.58c.94-.94.94-2.48 0-3.42L12 2Z"/><path d="M7 7h.01"/></svg>;
+        const IconType = () => <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="4 7 4 4 20 4 20 7"/><line x1="9" y1="20" x2="15" y2="20"/><line x1="12" y1="4" x2="12" y2="20"/></svg>;
+
+        // 默认提示词模板 - 卖点
+        const DEFAULT_SELLING_POINT_PROMPT = `你是一个电商运营专家。请根据商品标题、分类和规格属性，提炼3个卖点。
+【严格限制】：
+1. 每个卖点长度（含汉字、数字、字母）必须严格控制在2-7个字符以内。超过7个字符会被系统自动截断，请务必精简！
+2. 卖点要精炼吸引人，突出材质、功能或优惠（如：纯棉亲肤、304不锈钢）。
+3. 只返回一个纯JSON数组格式，例如 ["卖点1", "卖点2", "卖点3"]。
+4. 不要包含markdown标记，不要包含代码块。`;
+
+        // 默认提示词模板 - 短标题 (强化版 + 字符权重限制)
+        const DEFAULT_SHORT_TITLE_PROMPT = `你是一个电商运营专家。用户的商品规格信息全部混合在【商品名称】中，通常在末尾。请提炼一个营销短标题。
+【绝对强制要求】：
+1. **短标题总长度严禁超过15个汉字宽度（30个字符）！** 注意：数字和英文符号只算半个字。
+2. 必须分析【商品名称】全文，提取并保留其中包含的所有【规格、尺寸、颜色、数量、材质】信息。
+3. 只要原名称中包含具体的数值参数（如500ml, 304, 20cm, 5斤, 10只装等），必须在短标题中【原样保留】，严禁修改单位或数值，严禁遗漏！
+4. 去除无意义的修饰词（如“现货”、“网红”、“新款”），但【绝不能】删除规格参数。
+5. 短标题中间【严禁包含任何空格】，严禁使用特殊符号，保持紧凑。
+6. 严禁直接照抄【分类】名称作为标题，必须基于【商品名称】重组。
+7. 只返回一个纯JSON数组格式，例如 ["短标题内容"]。
+8. 不要包含markdown标记。`;
+
+        // 本地规则兜底逻辑 - 卖点
+        const localRuleExtractionPoints = (skuName, category) => {
+            const points = [];
+            const name = (skuName || "").toString();
+            const cat = (category || "").toString();
+            const combined = name + " " + cat;
+
+            const sizeMatch = combined.match(/(\d+(?:ml|g|kg|L|升|克|毫升))/i);
+            if (sizeMatch) points.push(`${sizeMatch[1]}容量`);
+
+            const countMatch = combined.match(/(\d+(?:个|只|支|瓶|套|件))/);
+            if (countMatch) points.push(`${countMatch[1]}装实惠`);
+            else if (combined.includes("二个装") || combined.includes("两个装")) points.push("2个装实惠");
+
+            if (combined.includes("玻璃")) points.push("加厚玻璃");
+            else if (combined.includes("不锈钢")) points.push("304不锈钢");
+            else if (combined.includes("塑料") || combined.includes("PP")) points.push("食品级PP");
+
+            const fallbacks = ["居家必备", "经久耐用", "品质优选", "健康环保", "简约时尚", "做工精细"];
+            while (points.length < 3) {
+                const fallback = fallbacks[Math.floor(Math.random() * fallbacks.length)];
+                if (!points.includes(fallback)) points.push(fallback);
+            }
+
+            return points.slice(0, 3).map(p => p.substring(0, 7));
+        };
+
+        // 本地规则兜底逻辑 - 短标题 (增强版)
+        const localRuleExtractionTitle = (skuName, category) => {
+             const name = (skuName || "").toString().trim();
+             
+             // 1. 尝试提取核心品名 (前8个字，去除特殊字符)
+             let coreName = name.replace(/[【】\[\]\(\)\s]/g, '').substring(0, 6);
+             
+             // 2. 提取规格参数 (数字+单位，或者颜色)
+             const specs = [];
+             
+             // 匹配常见单位：ml, kg, cm, mm, g, L, W, V, A, 寸, 斤, 两, 只, 个, 套, 瓶, 包, 双
+             const specRegex = /([0-9]+(?:\.[0-9]+)?(?:ml|kg|cm|mm|g|l|w|v|a|寸|斤|两|只|个|套|瓶|包|双|ml|ML|CM|MM|KG|G|L))/g;
+             const matches = name.match(specRegex);
+             if (matches) {
+                 matches.forEach(m => {
+                     if (!specs.includes(m)) specs.push(m);
+                 });
+             }
+
+             // 匹配材质
+             if (name.includes("304")) specs.push("304");
+             if (name.includes("玻璃")) specs.push("玻璃");
+             if (name.includes("纯棉")) specs.push("纯棉");
+             
+             // 匹配颜色 (简单几个)
+             const colors = ["红", "黄", "蓝", "绿", "黑", "白", "紫", "粉", "金", "银"];
+             for (let c of colors) {
+                 if (name.includes(c + "色")) {
+                     specs.push(c + "色");
+                     break; // 只取一个颜色避免太长
+                 }
+             }
+
+             // 3. 组合，并强制去空格
+             let title = coreName + specs.join('');
+             
+             // 如果提取失败，直接使用原名并去空格，截断
+             if (title.length < 4) {
+                 title = name.replace(/\s+/g, '');
+             }
+             
+             // 使用新的按权重截断逻辑
+             return [truncateByWeight(title, 30)];
+        };
+
+        // 字符权重截断辅助函数：汉字=2，其他=1
+        const truncateByWeight = (str, limit) => {
+            let weight = 0;
+            let res = "";
+            for (let char of str) {
+                // 简单的判断：如果字符编码大于255，视为双字节字符（汉字等），权重为2，否则为1
+                const charWeight = (char.charCodeAt(0) > 255) ? 2 : 1;
+                if (weight + charWeight > limit) break;
+                weight += charWeight;
+                res += char;
+            }
+            return res;
+        };
+
+        // DeepSeek API 调用逻辑
+        const callDeepSeekAPI = async (skuName, category, specs, apiKey, promptTemplate, logFn) => {
+            const controller = new AbortController();
+            const timeoutId = setTimeout(() => controller.abort(), 15000); 
+
+            try {
+                // 构建最终的 prompt
+                const systemPrompt = promptTemplate;
+                // 强调 SKU名称就是全内容
+                let userContent = `商品全称：${skuName}，分类：${category}`;
+                if (specs) {
+                    userContent += `，补充参数：${specs}`;
+                }
+
+                const response = await fetch("https://api.deepseek.com/chat/completions", {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json",
+                        "Authorization": `Bearer ${apiKey}`
+                    },
+                    body: JSON.stringify({
+                        model: "deepseek-chat",
+                        messages: [
+                            {
+                                "role": "system",
+                                "content": systemPrompt
+                            },
+                            {
+                                "role": "user",
+                                "content": userContent
+                            }
+                        ],
+                        temperature: 0.7,
+                        max_tokens: 100,
+                        stream: false
+                    }),
+                    signal: controller.signal
+                });
+
+                clearTimeout(timeoutId);
+
+                if (!response.ok) {
+                    const errText = await response.text();
+                    let errMsg = errText;
+                    try {
+                        const errJson = JSON.parse(errText);
+                        errMsg = errJson.error?.message || errText;
+                    } catch(e) {}
+                    if (response.status === 429) {
+                         throw new Error(`API限流(429)`);
+                    }
+                    throw new Error(`API状态码 ${response.status}: ${errMsg.slice(0, 50)}...`);
+                }
+
+                const data = await response.json();
+                if (!data.choices || !data.choices[0]) {
+                    throw new Error("API返回格式异常");
+                }
+                const content = data.choices[0].message.content;
+                // 清理可能的 Markdown 格式
+                const cleanJson = content.replace(/```json/g, '').replace(/```/g, '').trim();
+                let result;
+                try {
+                    result = JSON.parse(cleanJson);
+                } catch (e) {
+                    // 尝试提取数组部分
+                    const match = cleanJson.match(/\[.*\]/s);
+                    if (match) {
+                        result = JSON.parse(match[0]);
+                    } else {
+                        // 尝试把整个内容当做字符串返回（如果是短标题模式）
+                        if (cleanJson.length > 0 && !cleanJson.includes("{")) {
+                             result = [cleanJson]; // 容错处理
+                        } else {
+                            throw new Error("解析JSON失败");
+                        }
+                    }
+                }
+                
+                if (Array.isArray(result)) {
+                    return result; // 返回完整数组，不做截断，长度由 Prompt 控制
+                }
+                return null;
+            } catch (error) {
+                if (error.name === 'AbortError') {
+                    logFn(`⚠️ 超时: "${skuName.substring(0,10)}..." 响应过慢，已跳过`);
+                } else if (error.message.includes("Failed to fetch")) {
+                    logFn(`❌ 网络阻断: CORS拦截`);
+                } else if (error.message.includes("API限流")) {
+                    throw error;
+                } else {
+                    logFn(`❌ 出错: ${error.message}`);
+                }
+                return null;
+            }
+        };
+
+        const App = () => {
+            const [fileData, setFileData] = useState([]);
+            const [headers, setHeaders] = useState([]);
+            const [fileName, setFileName] = useState("");
+            const [apiKey, setApiKey] = useState("");
+            const [isProcessing, setIsProcessing] = useState(false);
+            const [processProgress, setProcessProgress] = useState(0);
+            const [processedCount, setProcessedCount] = useState(0);
+            const [useApi, setUseApi] = useState(true);
+            const [deduplicateSpu, setDeduplicateSpu] = useState(true);
+            const [concurrency, setConcurrency] = useState(10); 
+            const [logs, setLogs] = useState([]);
+            const [isLocalFile, setIsLocalFile] = useState(false);
+            const [isTestingKey, setIsTestingKey] = useState(false);
+            
+            // 任务类型: 'selling_points' | 'short_title'
+            const [taskType, setTaskType] = useState('selling_points');
+            
+            // 独立的 Prompt 状态
+            const [sellingPointPrompt, setSellingPointPrompt] = useState(DEFAULT_SELLING_POINT_PROMPT);
+            const [shortTitlePrompt, setShortTitlePrompt] = useState(DEFAULT_SHORT_TITLE_PROMPT);
+            
+            // 当前显示的 Prompt (根据任务类型变化)
+            const [currentPrompt, setCurrentPrompt] = useState(DEFAULT_SELLING_POINT_PROMPT);
+            const [showPromptEdit, setShowPromptEdit] = useState(false);
+
+            const fileInputRef = useRef(null);
+            const logsEndRef = useRef(null);
+            const stopSignalRef = useRef(false);
+
+            useEffect(() => {
+                logsEndRef.current?.scrollIntoView({ behavior: "smooth" });
+            }, [logs]);
+
+            // 初始化加载
+            useEffect(() => {
+                const storedKey = localStorage.getItem("deepseek_api_key");
+                if (storedKey) setApiKey(storedKey);
+                
+                const storedSellingPrompt = localStorage.getItem("deepseek_prompt_selling");
+                if (storedSellingPrompt) setSellingPointPrompt(storedSellingPrompt);
+                else setSellingPointPrompt(DEFAULT_SELLING_POINT_PROMPT);
+
+                const storedTitlePrompt = localStorage.getItem("deepseek_prompt_title");
+                if (storedTitlePrompt) setShortTitlePrompt(storedTitlePrompt);
+                else setShortTitlePrompt(DEFAULT_SHORT_TITLE_PROMPT);
+
+                if (window.location.protocol === 'file:') {
+                    setIsLocalFile(true);
+                    addLog("⚠️ 检测到 file:// 协议。如果在下一步测试中失败，请务必使用 python -m http.server 启动服务。");
+                }
+            }, []);
+
+            // 切换任务类型时更新显示的 Prompt
+            useEffect(() => {
+                if (taskType === 'selling_points') {
+                    setCurrentPrompt(sellingPointPrompt);
+                } else {
+                    setCurrentPrompt(shortTitlePrompt);
+                }
+            }, [taskType, sellingPointPrompt, shortTitlePrompt]);
+
+            const addLog = (msg) => {
+                setLogs(prev => [...prev, `[${new Date().toLocaleTimeString()}] ${msg}`]);
+            };
+
+            const handleApiKeyChange = (e) => {
+                const key = e.target.value.trim();
+                setApiKey(key);
+                localStorage.setItem("deepseek_api_key", key);
+            };
+
+            const handlePromptChange = (e) => {
+                const newVal = e.target.value;
+                setCurrentPrompt(newVal);
+                
+                // 实时保存到对应的 state 和 localStorage
+                if (taskType === 'selling_points') {
+                    setSellingPointPrompt(newVal);
+                    localStorage.setItem("deepseek_prompt_selling", newVal);
+                } else {
+                    setShortTitlePrompt(newVal);
+                    localStorage.setItem("deepseek_prompt_title", newVal);
+                }
+            };
+
+            const resetPrompt = () => {
+                if (taskType === 'selling_points') {
+                    setSellingPointPrompt(DEFAULT_SELLING_POINT_PROMPT);
+                    localStorage.setItem("deepseek_prompt_selling", DEFAULT_SELLING_POINT_PROMPT);
+                } else {
+                    setShortTitlePrompt(DEFAULT_SHORT_TITLE_PROMPT);
+                    localStorage.setItem("deepseek_prompt_title", DEFAULT_SHORT_TITLE_PROMPT);
+                }
+            }
+
+            const handleTestApi = async () => {
+                if (!apiKey) {
+                    alert("请先输入 API Key");
+                    return;
+                }
+                setIsTestingKey(true);
+                addLog(`📡 正在测试 API 连接 (${taskType === 'selling_points' ? '卖点模式' : '标题模式'})...`);
+                
+                const result = await callDeepSeekAPI("高硼硅玻璃杯 500ml", "水杯/厨房配件", "", apiKey, currentPrompt, addLog);
+                setIsTestingKey(false);
+                
+                if (result) {
+                    addLog(`✅ API 连接测试成功！AI返回示例: ${JSON.stringify(result)}`);
+                } else {
+                    addLog("❌ API 连接测试失败。请检查：Key正确性、余额、或提示词格式(必须返回JSON数组)。");
+                    alert("连接失败，请查看下方日志中的具体报错信息。");
+                }
+            };
+
+            const handleFileUpload = (e) => {
+                const file = e.target.files[0];
+                if (!file) return;
+
+                setFileName(file.name);
+                const reader = new FileReader();
+                reader.onload = (evt) => {
+                    try {
+                        const bstr = evt.target.result;
+                        const wb = XLSX.read(bstr, { type: 'binary' });
+                        const wsname = wb.SheetNames[0];
+                        const ws = wb.Sheets[wsname];
+                        const data = XLSX.utils.sheet_to_json(ws, { header: 1 });
+
+                        if (data.length > 0) {
+                            setHeaders(data[0]);
+                            setFileData(data.slice(1));
+                            setProcessedCount(0);
+                            setProcessProgress(0);
+                            setLogs([]);
+                            addLog(`📂 文件加载成功，共 ${data.length - 1} 条数据。`);
+                            
+                            const hasSpu = data[0].some(headerItem => {
+                                const val = String(headerItem || "").toUpperCase();
+                                return val.includes("SPU") || val.includes("商品编号");
+                            });
+                            if (hasSpu) {
+                                addLog("ℹ️ 检测到 SPU 列，推荐开启 SPU 去重。");
+                            }
+                        }
+                    } catch (e) {
+                        addLog(`❌ 读取失败: ${e.message}`);
+                    }
+                };
+                reader.readAsBinaryString(file);
+            };
+
+            const stopProcessing = () => {
+                if (isProcessing) {
+                    stopSignalRef.current = true;
+                    addLog("🛑 正在停止任务，请稍候...");
+                }
+            };
+
+            const handleProcess = async () => {
+                if (fileData.length === 0) return;
+                
+                stopSignalRef.current = false;
+                setIsProcessing(true);
+                setProcessProgress(0);
+                addLog(`🚀 开始任务: ${taskType === 'selling_points' ? '提炼卖点' : '提炼短标题'} (并发: ${useApi ? concurrency : '极速'}) ...`);
+
+                try {
+                    // 1. 查找关键列索引 (模糊匹配增强，且排除“类目”列)
+                    const skuNameIndex = headers.findIndex(headerItem => {
+                        const val = String(headerItem || "").toUpperCase().trim();
+                        // 强制排除包含“类目”、“分类”、“CATEGORY”的列，防止误判
+                        if (val.includes("类目") || val.includes("分类") || val.includes("CATEGORY")) return false;
+                        
+                        return val.includes("SKU名称") || val.includes("SKU NAME") || val.includes("TITLE") || val.includes("标题") || val.includes("商品名称") || val.includes("品名") || val === "名称";
+                    });
+                    
+                    const catIndex = headers.findIndex(headerItem => {
+                        const val = String(headerItem || "").toUpperCase().trim();
+                        return val.includes("CATEGORY") || val.includes("CAT") || val.includes("分类") || val.includes("类目");
+                    });
+
+                    // 新增：查找规格/属性列
+                    const specIndex = headers.findIndex(headerItem => {
+                        const val = String(headerItem || "").toUpperCase().trim();
+                        return val.includes("规格") || val.includes("属性") || val.includes("参数") || val.includes("SPEC") || val.includes("MODEL");
+                    });
+
+                    const spuIndex = headers.findIndex(headerItem => {
+                        const val = String(headerItem || "").toUpperCase().trim();
+                        return val.includes("SPU") || val.includes("商品编号") || val.includes("产品ID") || val.includes("款号") || val === "ID";
+                    });
+                    
+                    if (skuNameIndex === -1) {
+                        addLog("⚠️ 警告：未找到‘Sku名称’/‘标题’列，请检查表头。");
+                        if (!confirm("未找到明确的商品标题列，是否继续尝试？(可能会使用错误的列)")) {
+                            setIsProcessing(false);
+                            return;
+                        }
+                    }
+                    
+                    if (specIndex !== -1) {
+                        addLog(`ℹ️ 已识别到“规格/属性”列：${headers[specIndex]}，将用于辅助生成。`);
+                    } else {
+                        addLog(`ℹ️ 将从“SKU名称”中提取全部规格信息。`);
+                    }
+
+                    // 2. 准备新的表头
+                    const newHeaders = [...headers];
+                    let outputIndices = []; 
+
+                    if (taskType === 'selling_points') {
+                        let p1Index = newHeaders.findIndex(h => h === "卖点1");
+                        let p2Index = newHeaders.findIndex(h => h === "卖点2");
+                        let p3Index = newHeaders.findIndex(h => h === "卖点3");
+                        
+                        if (p1Index === -1) { newHeaders.push("卖点1"); p1Index = newHeaders.length - 1; }
+                        if (p2Index === -1) { newHeaders.push("卖点2"); p2Index = newHeaders.length - 1; }
+                        if (p3Index === -1) { newHeaders.push("卖点3"); p3Index = newHeaders.length - 1; }
+                        outputIndices = [p1Index, p2Index, p3Index];
+                    } else {
+                        let titleIndex = newHeaders.findIndex(h => h === "短标题");
+                        if (titleIndex === -1) { newHeaders.push("短标题"); titleIndex = newHeaders.length - 1; }
+                        outputIndices = [titleIndex];
+                    }
+                    
+                    setHeaders(newHeaders);
+
+                    // 3. 准备数据克隆
+                    const newData = [...fileData];
+                    const spuCache = new Map();
+                    
+                    // 动态并发控制
+                    let currentConcurrency = useApi && apiKey ? concurrency : 200; 
+                    let errorCount = 0;
+                    let cachedCount = 0;
+                    let apiCallCount = 0;
+                    let rateLimitHit = false;
+                    
+                    // 4. 批处理循环
+                    for (let i = 0; i < newData.length; i += currentConcurrency) {
+                        if (stopSignalRef.current) {
+                            addLog("⏹️ 任务已手动停止。");
+                            break;
+                        }
+
+                        if (errorCount > 20) {
+                            addLog("⛔ 错误过多，任务强制终止。请检查 API Key 或网络。");
+                            break;
+                        }
+
+                        if (rateLimitHit) {
+                            currentConcurrency = Math.max(1, Math.floor(currentConcurrency / 2));
+                            addLog(`⚠️ 触发限流，自动降频至 ${currentConcurrency} 并发，等待 3 秒...`);
+                            await new Promise(r => setTimeout(r, 3000));
+                            rateLimitHit = false;
+                        }
+
+                        const batchEnd = Math.min(i + currentConcurrency, newData.length);
+                        const promises = [];
+                        
+                        if (i % (currentConcurrency * 2) === 0 || i === 0) {
+                             addLog(`...处理进度 ${i + 1}/${newData.length}`);
+                        }
+
+                        for (let j = i; j < batchEnd; j++) {
+                            let row = [...newData[j]]; 
+                            while (row.length < newHeaders.length) row.push("");
+                            newData[j] = row;
+
+                            const skuName = skuNameIndex !== -1 ? row[skuNameIndex] : "";
+                            const category = catIndex !== -1 ? row[catIndex] : "";
+                            const specs = specIndex !== -1 ? row[specIndex] : "";
+                            const spuId = spuIndex !== -1 ? row[spuIndex] : null;
+
+                            const hasData = outputIndices.every(idx => row[idx] && row[idx].toString().trim() !== "");
+                            if (hasData) {
+                                promises.push(Promise.resolve({ index: j, result: null, type: 'skip' }));
+                                continue;
+                            }
+
+                            if (deduplicateSpu && spuId && spuCache.has(spuId)) {
+                                const cachedPoints = spuCache.get(spuId);
+                                promises.push(Promise.resolve({ index: j, result: cachedPoints, type: 'cache' }));
+                                continue;
+                            }
+
+                            if (useApi && apiKey && skuName) {
+                                const apiPromise = callDeepSeekAPI(skuName, category, specs, apiKey, currentPrompt, addLog)
+                                    .then(res => {
+                                        if (res && deduplicateSpu && spuId) {
+                                            spuCache.set(spuId, res);
+                                        }
+                                        return { index: j, result: res, type: 'api' };
+                                    })
+                                    .catch(err => {
+                                        if (err.message.includes("429")) {
+                                            rateLimitHit = true;
+                                            return { index: j, result: null, type: 'ratelimit' };
+                                        }
+                                        return { index: j, result: null, type: 'error' };
+                                    });
+                                promises.push(apiPromise);
+                            } else {
+                                let res;
+                                if (taskType === 'selling_points') {
+                                    res = localRuleExtractionPoints(skuName, category);
+                                } else {
+                                    res = localRuleExtractionTitle(skuName, category);
+                                }
+                                
+                                if (deduplicateSpu && spuId) spuCache.set(spuId, res);
+                                promises.push(Promise.resolve({ index: j, result: res, type: 'rule' }));
+                            }
+                        }
+
+                        const batchResults = await Promise.all(promises);
+
+                        batchResults.forEach(({ index, result, type }) => {
+                            if (result) {
+                                if (taskType === 'selling_points') {
+                                    // 强制截断以满足2-7字符限制，作为最后一道防线
+                                    newData[index][outputIndices[0]] = (result[0] || "").substring(0, 7);
+                                    newData[index][outputIndices[1]] = (result[1] || "").substring(0, 7);
+                                    newData[index][outputIndices[2]] = (result[2] || "").substring(0, 7);
+                                } else {
+                                    // 短标题: 使用新的按权重截断 (30权重 = 15汉字)
+                                    let rawTitle = result[0] || "";
+                                    newData[index][outputIndices[0]] = truncateByWeight(rawTitle, 30);
+                                }
+                                
+                                if (type === 'cache') cachedCount++;
+                                if (type === 'api') {
+                                    apiCallCount++;
+                                    if (currentConcurrency < concurrency && Math.random() > 0.8) {
+                                        currentConcurrency++;
+                                    }
+                                }
+                            } else if (type === 'error') {
+                                errorCount++;
+                            }
+                        });
+
+                        setProcessProgress(Math.round((batchEnd / newData.length) * 100));
+                        setProcessedCount(batchEnd);
+                        
+                        if (useApi && apiKey && !rateLimitHit) {
+                            await new Promise(r => setTimeout(r, 10)); 
+                        }
+                    }
+
+                    setFileData(newData);
+                    setIsProcessing(false);
+                    if (!stopSignalRef.current && errorCount <= 20) {
+                        setProcessProgress(100);
+                        addLog(`✅ 全部完成！API调用: ${apiCallCount}次, 缓存命中: ${cachedCount}次。`);
+                    } else {
+                         addLog(`⏹️ 任务已结束。已处理: ${processedCount} 条。`);
+                    }
+                    
+                } catch (e) {
+                    addLog(`❌ 程序内部错误: ${e.message}`);
+                    console.error(e);
+                    setIsProcessing(false);
+                }
+            };
+
+            const handleExport = () => {
+                try {
+                    // 如果是短标题模式，执行特殊导出逻辑
+                    if (taskType === 'short_title') {
+                        // 1. 寻找 SKU ID 列 (模糊匹配增强)
+                        const skuIdIndex = headers.findIndex(h => {
+                            const val = String(h || "").toUpperCase().trim();
+                            // 优先找明确的 SKU ID，其次找 SKU，再次找编码
+                            // 增加对 "sku" (无论大小写) 的精确匹配作为兜底，以及 "code"
+                            return val === "SKU ID" || val === "SKUID" || val === "SKU_ID" || val === "SKU" || val === "ID" || val.includes("商品编码") || val.includes("商品ID") || val.includes("SKU编码") || val.includes("SKU编号") || val.includes("商品SKU编号");
+                        });
+
+                        const titleIndex = headers.findIndex(h => h === "短标题");
+
+                        if (skuIdIndex === -1) {
+                            alert("导出失败：未找到 'SKU ID' 或 '商品编码' 列。请检查原表格表头。");
+                            return;
+                        }
+                        if (titleIndex === -1) {
+                            alert("导出失败：未找到 '短标题' 列。请先运行提炼任务。");
+                            return;
+                        }
+
+                        // 2. 构建只包含两列的数据
+                        const exportData = [
+                            ["SKU ID", "短标题"], // 表头
+                            ...fileData.map(row => {
+                                let idVal = row[skuIdIndex];
+                                // 尝试格式化 ID 为纯文本，避免科学计数法
+                                return [idVal, row[titleIndex]];
+                            })
+                        ];
+
+                        const ws = XLSX.utils.aoa_to_sheet(exportData);
+                        // 设置 ID 列为文本格式
+                        if (ws['!ref']) {
+                            const range = XLSX.utils.decode_range(ws['!ref']);
+                            for (let R = range.s.r + 1; R <= range.e.r; ++R) {
+                                const cell_ref = XLSX.utils.encode_cell({c: 0, r: R}); // 第0列是ID
+                                if (ws[cell_ref]) {
+                                    ws[cell_ref].z = '@'; 
+                                    ws[cell_ref].t = 's'; 
+                                }
+                            }
+                        }
+
+                        const wb = XLSX.utils.book_new();
+                        XLSX.utils.book_append_sheet(wb, ws, "短标题提炼");
+                        XLSX.writeFile(wb, `短标题_${fileName || 'export.xlsx'}`);
+                        addLog("✅ 已导出精简版表格 (仅SKU ID和短标题)。");
+                        return;
+                    }
+
+                    // --- 以下是原有的卖点导出逻辑 (保持不变) ---
+                    const indicesToRemove = [];
+                    const indicesToFormat = [];
+
+                    headers.forEach((h, i) => {
+                        const headerStr = String(h || "").trim();
+                        if (headerStr.includes("Sku名称") || headerStr.includes("商品三级分类名称")) {
+                            indicesToRemove.push(i);
+                        }
+                        const upper = headerStr.toUpperCase();
+                        if ((upper.includes("SPU") || upper.includes("SKU") || upper.includes("编码") || upper.includes("ID")) && !headerStr.includes("名称")) {
+                            indicesToFormat.push(i);
+                        }
+                    });
+
+                    const newHeaders = headers.filter((_, i) => !indicesToRemove.includes(i));
+                    
+                    const originalToNewIndexMap = {};
+                    let currentNewIndex = 0;
+                    headers.forEach((_, i) => {
+                        if (!indicesToRemove.includes(i)) {
+                            originalToNewIndexMap[i] = currentNewIndex++;
+                        }
+                    });
+                    
+                    const newIndicesToFormat = indicesToFormat
+                        .filter(i => !indicesToRemove.includes(i))
+                        .map(i => originalToNewIndexMap[i]);
+
+                    const newData = fileData.map(row => {
+                        const filteredRow = [];
+                        row.forEach((cell, i) => {
+                            if (indicesToRemove.includes(i)) return;
+                            let val = cell;
+                            if (indicesToFormat.includes(i)) {
+                                const num = Number(cell);
+                                if (!isNaN(num) && cell !== "" && cell !== null && cell !== undefined) {
+                                    val = num;
+                                }
+                            }
+                            filteredRow.push(val);
+                        });
+                        return filteredRow;
+                    });
+
+                    const ws = XLSX.utils.aoa_to_sheet([newHeaders, ...newData]);
+                    // 格式化数字
+                    if (ws['!ref']) {
+                        const range = XLSX.utils.decode_range(ws['!ref']);
+                        for (let C = range.s.c; C <= range.e.c; ++C) {
+                            if (newIndicesToFormat.includes(C)) {
+                                for (let R = range.s.r + 1; R <= range.e.r; ++R) {
+                                    const cell_ref = XLSX.utils.encode_cell({c: C, r: R});
+                                    if (ws[cell_ref]) {
+                                        ws[cell_ref].z = '0'; 
+                                        ws[cell_ref].t = 'n'; 
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    const wb = XLSX.utils.book_new();
+                    XLSX.utils.book_append_sheet(wb, ws, "AI提炼结果");
+                    XLSX.writeFile(wb, `卖点提炼_${fileName || 'export.xlsx'}`);
+                    addLog("✅ 文件已导出（已去除多余列并优化数字格式）。");
+
+                } catch (e) {
+                    console.error(e);
+                    addLog(`❌ 导出错误: ${e.message}`);
+                }
+            };
+
+            return (
+                <div className="min-h-screen p-8 flex flex-col items-center">
+                    
+                    {isLocalFile && (
+                        <div className="w-full max-w-6xl mb-6 bg-orange-50 border-l-4 border-orange-500 p-4 rounded-r shadow-sm animate-pulse-fast" style={{animationDuration: '3s'}}>
+                            <div className="flex items-start">
+                                <div className="flex-shrink-0">
+                                    <svg className="h-5 w-5 text-orange-400" viewBox="0 0 20 20" fill="currentColor"><path fillRule="evenodd" d="M8.257 3.099c.765-1.36 2.722-1.36 3.486 0l5.58 9.92c.75 1.334-.213 2.98-1.742 2.98H4.42c-1.53 0-2.493-1.646-1.743-2.98l5.58-9.92zM11 13a1 1 0 11-2 0 1 1 0 012 0zm-1-8a1 1 0 00-1 1v3a1 1 0 002 0V6a1 1 0 00-1-1z" clipRule="evenodd"/></svg>
+                                </div>
+                                <div className="ml-3">
+                                    <h3 className="text-sm font-bold text-orange-800">⚠️ 重要：请勿直接双击打开 HTML 文件</h3>
+                                    <div className="mt-2 text-sm text-orange-700">
+                                        <p className="mb-2">直接打开文件会导致浏览器拦截网络请求。请使用 <code>python -m http.server</code> 启动。</p>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    )}
+
+                    <header className="mb-8 text-center">
+                        <div className="inline-flex items-center justify-center p-3 bg-gradient-to-br from-purple-600 to-blue-600 rounded-xl shadow-lg mb-4">
+                            <IconSparkles className="text-white w-8 h-8" />
+                        </div>
+                        <h1 className="text-3xl font-bold text-gray-800 mb-2"> SKU 卖点/短标题智能生成工具 (京喜)</h1>
+                        <p className="text-gray-500">上传 Excel，自动提炼 <span className="font-bold text-purple-600">卖点</span> 或生成 <span className="font-bold text-blue-600">营销短标题</span></p>
+                    </header>
+
+                    <main className="w-full max-w-6xl space-y-6">
+                        
+                        <div className="glass-panel rounded-2xl p-6 shadow-sm border-l-4 border-purple-500">
+                            <div className="flex flex-col gap-6">
+                                {/* 模式选择区 */}
+                                <div className="flex flex-col md:flex-row gap-4">
+                                    <div 
+                                        className={`flex-1 p-4 rounded-xl border-2 cursor-pointer radio-card flex items-center gap-3 ${taskType === 'selling_points' ? 'selected border-purple-500 bg-purple-50' : 'border-gray-200 bg-white'}`}
+                                        onClick={() => setTaskType('selling_points')}
+                                    >
+                                        <div className={`w-5 h-5 rounded-full border-2 flex items-center justify-center ${taskType === 'selling_points' ? 'border-purple-600' : 'border-gray-300'}`}>
+                                            {taskType === 'selling_points' && <div className="w-2.5 h-2.5 rounded-full bg-purple-600"></div>}
+                                        </div>
+                                        <div>
+                                            <div className="font-bold flex items-center gap-2">
+                                                <IconTag className="w-4 h-4" /> 提炼卖点
+                                            </div>
+                                            <div className="text-xs opacity-70 mt-1">生成3个核心卖点 (材质/功能/优势)</div>
+                                        </div>
+                                    </div>
+
+                                    <div 
+                                        className={`flex-1 p-4 rounded-xl border-2 cursor-pointer radio-card flex items-center gap-3 ${taskType === 'short_title' ? 'selected border-purple-500 bg-purple-50' : 'border-gray-200 bg-white'}`}
+                                        onClick={() => setTaskType('short_title')}
+                                    >
+                                        <div className={`w-5 h-5 rounded-full border-2 flex items-center justify-center ${taskType === 'short_title' ? 'border-purple-600' : 'border-gray-300'}`}>
+                                            {taskType === 'short_title' && <div className="w-2.5 h-2.5 rounded-full bg-purple-600"></div>}
+                                        </div>
+                                        <div>
+                                            <div className="font-bold flex items-center gap-2">
+                                                <IconType className="w-4 h-4" /> 提炼短标题 <span className="bg-red-500 text-white text-[10px] px-1.5 py-0.5 rounded-full">NEW</span>
+                                            </div>
+                                            <div className="text-xs opacity-70 mt-1">生成7-15字营销短标题 (含规格/属性)</div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                {/* API设置 */}
+                                <div className="flex flex-col md:flex-row gap-4 items-end justify-between border-t border-gray-100 pt-4">
+                                    <div className="flex-1 w-full">
+                                        <label className="flex items-center gap-2 text-sm font-semibold text-gray-700 mb-2">
+                                            <IconKey className="w-4 h-4 text-purple-600" />
+                                            DeepSeek API 设置
+                                        </label>
+                                        <div className="flex gap-2">
+                                            <input 
+                                                type="password" 
+                                                value={apiKey}
+                                                onChange={handleApiKeyChange}
+                                                placeholder="sk-xxxxxxxx..."
+                                                className="flex-1 px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent outline-none transition-all font-mono text-sm"
+                                            />
+                                            <button 
+                                                onClick={handleTestApi}
+                                                disabled={!apiKey || isTestingKey}
+                                                className={`px-4 py-2 rounded-lg font-medium text-sm flex items-center gap-2 transition-colors ${
+                                                    isTestingKey ? 'bg-gray-200 text-gray-500' : 'bg-purple-100 text-purple-700 hover:bg-purple-200 border border-purple-200'
+                                                }`}
+                                            >
+                                                <IconWifi className="w-4 h-4" />
+                                                {isTestingKey ? "测试中..." : "测试连接"}
+                                            </button>
+                                        </div>
+                                    </div>
+                                    
+                                    <div className="flex flex-col gap-2 w-full md:w-auto">
+                                        <div className="flex items-center gap-2 bg-purple-50 px-4 py-2 rounded-lg">
+                                            <input 
+                                                type="checkbox" 
+                                                id="useApiToggle"
+                                                checked={useApi}
+                                                onChange={(e) => setUseApi(e.target.checked)}
+                                                className="w-4 h-4 text-purple-600 rounded focus:ring-purple-500"
+                                            />
+                                            <label htmlFor="useApiToggle" className="text-sm text-gray-700 cursor-pointer select-none">
+                                                启用 AI 提炼
+                                            </label>
+                                        </div>
+                                        <div className="flex items-center gap-2 bg-blue-50 px-4 py-2 rounded-lg">
+                                            <input 
+                                                type="checkbox" 
+                                                id="dedupToggle"
+                                                checked={deduplicateSpu}
+                                                onChange={(e) => setDeduplicateSpu(e.target.checked)}
+                                                className="w-4 h-4 text-blue-600 rounded focus:ring-blue-500"
+                                            />
+                                            <label htmlFor="dedupToggle" className="text-sm text-gray-700 cursor-pointer select-none flex items-center gap-1">
+                                                <IconCopy className="w-3 h-3" />
+                                                按 SPU 去重 (推荐)
+                                            </label>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                {/* 并发设置 */}
+                                <div className="p-3 bg-gray-50 rounded-lg border border-gray-200">
+                                    <div className="flex justify-between items-center mb-2">
+                                        <label className="flex items-center gap-2 text-sm text-gray-700 font-medium">
+                                            <IconZap className="w-4 h-4 text-yellow-500" />
+                                            处理速度 (并发数): <span className="text-purple-700 font-bold">{concurrency}</span>
+                                        </label>
+                                        <span className="text-xs text-gray-400">越高越快，但可能导致 API 报错</span>
+                                    </div>
+                                    <input 
+                                        type="range" 
+                                        min="1" 
+                                        max="50" 
+                                        step="1"
+                                        value={concurrency} 
+                                        onChange={(e) => setConcurrency(parseInt(e.target.value))}
+                                        className="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer"
+                                    />
+                                    <div className="flex justify-between text-xs text-gray-400 mt-1">
+                                        <span>1 (最稳)</span>
+                                        <span>10 (推荐)</span>
+                                        <span>30+ (极速)</span>
+                                    </div>
+                                </div>
+
+                                {/* Prompt设置 */}
+                                <div className="border-t border-gray-100 pt-4">
+                                     <div 
+                                        className="flex items-center gap-2 cursor-pointer text-sm font-semibold text-gray-700 hover:text-purple-600 transition-colors mb-2 select-none"
+                                        onClick={() => setShowPromptEdit(!showPromptEdit)}
+                                     >
+                                        <IconEdit className="w-4 h-4" />
+                                        自定义 AI 提示词 (Prompt) - 当前: {taskType === 'selling_points' ? '卖点模式' : '短标题模式'}
+                                        <span className="text-xs font-normal text-gray-400 ml-2">{showPromptEdit ? "点击收起" : "点击展开编辑"}</span>
+                                    </div>
+                                    
+                                    {showPromptEdit && (
+                                        <div className="animate-pulse-fast" style={{animation: 'none'}}>
+                                            <textarea 
+                                                value={currentPrompt}
+                                                onChange={handlePromptChange}
+                                                rows={5}
+                                                className="w-full p-3 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent outline-none font-mono bg-white"
+                                                placeholder="在此输入Prompt..."
+                                            />
+                                            <div className="flex justify-between items-center mt-2">
+                                                <span className="text-xs text-red-500 font-medium">* 提示：系统会自动保存您针对不同模式修改的 Prompt。请保留JSON格式要求。</span>
+                                                <button 
+                                                    onClick={resetPrompt}
+                                                    className="text-xs flex items-center gap-1 text-gray-500 hover:text-gray-700 bg-gray-100 px-2 py-1 rounded"
+                                                >
+                                                    <IconRefresh className="w-3 h-3" />
+                                                    恢复默认
+                                                </button>
+                                            </div>
+                                        </div>
+                                    )}
+                                </div>
+                            </div>
+                        </div>
+
+                        <div className="glass-panel rounded-2xl p-6 shadow-sm flex flex-col md:flex-row items-center justify-between gap-4">
+                            <div className="flex items-center gap-4 w-full md:w-auto">
+                                <input 
+                                    type="file" 
+                                    ref={fileInputRef}
+                                    onChange={handleFileUpload}
+                                    accept=".xlsx, .xls"
+                                    className="hidden"
+                                />
+                                <button 
+                                    onClick={() => fileInputRef.current.click()}
+                                    className="flex items-center gap-2 px-6 py-3 bg-white border border-gray-300 rounded-lg font-medium text-gray-700 hover:bg-gray-50 transition-colors shadow-sm"
+                                >
+                                    <IconUpload className="w-5 h-5" />
+                                    {fileName ? "重新上传" : "上传 Excel 表格"}
+                                </button>
+                                {fileName && (
+                                    <div className="flex flex-col">
+                                        <span className="font-medium text-gray-800">{fileName}</span>
+                                        <span className="text-xs text-gray-500">{fileData.length} 条数据</span>
+                                    </div>
+                                )}
+                            </div>
+
+                            <div className="flex items-center gap-3 w-full md:w-auto justify-end">
+                                {isProcessing && (
+                                    <button 
+                                        onClick={stopProcessing}
+                                        className="flex items-center gap-2 px-4 py-3 bg-red-100 text-red-600 rounded-lg font-bold hover:bg-red-200 transition-colors"
+                                    >
+                                        <IconStop className="w-5 h-5" />
+                                        停止任务
+                                    </button>
+                                )}
+
+                                <button 
+                                    onClick={handleProcess}
+                                    disabled={!fileName || isProcessing || processProgress === 100}
+                                    className={`flex items-center gap-2 px-6 py-3 rounded-lg font-bold text-white shadow-md transition-all ${
+                                        !fileName || isProcessing || processProgress === 100
+                                        ? 'bg-gray-300 cursor-not-allowed' 
+                                        : (apiKey && useApi ? 'bg-gradient-to-r from-purple-600 to-indigo-600' : 'bg-gradient-to-r from-blue-500 to-cyan-500') + ' hover:shadow-lg hover:-translate-y-0.5'
+                                    }`}
+                                >
+                                    {isProcessing ? (
+                                        <>
+                                            <span className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></span>
+                                            {apiKey && useApi ? "正在处理中..." : "规则提取中..."}
+                                        </>
+                                    ) : (
+                                        <>
+                                            <IconSparkles className="w-5 h-5" />
+                                            {processProgress === 100 ? "任务完成" : (apiKey && useApi ? `开始${taskType==='selling_points'?'卖点':'标题'}生成` : "开始本地生成")}
+                                        </>
+                                    )}
+                                </button>
+
+                                {fileName && (
+                                    <button 
+                                        onClick={handleExport}
+                                        className="flex items-center gap-2 px-6 py-3 bg-green-600 text-white rounded-lg font-medium hover:bg-green-700 transition-colors shadow-md"
+                                    >
+                                        <IconDownload className="w-5 h-5" />
+                                        导出结果
+                                    </button>
+                                )}
+                            </div>
+                        </div>
+
+                        {/* 进度条 */}
+                        {isProcessing && (
+                            <div className="w-full bg-gray-200 rounded-full h-2.5 overflow-hidden">
+                                <div 
+                                    className={`h-2.5 rounded-full transition-all duration-300 ease-out ${apiKey && useApi ? 'bg-purple-600' : 'bg-blue-600'}`}
+                                    style={{ width: `${processProgress}%` }}
+                                ></div>
+                            </div>
+                        )}
+
+                        {/* 日志窗口 */}
+                        <div className="glass-panel rounded-xl shadow-inner bg-gray-900 border border-gray-700 overflow-hidden flex flex-col h-48">
+                             <div className="px-4 py-2 bg-gray-800 border-b border-gray-700 flex items-center justify-between text-xs text-gray-400">
+                                <div className="flex items-center gap-2">
+                                    <IconTerminal className="w-4 h-4" />
+                                    运行日志 (实时监控)
+                                </div>
+                                <span>{logs.length} 条记录</span>
+                            </div>
+                            <div className="flex-1 overflow-y-auto p-4 font-mono text-xs space-y-1 text-green-400 log-scroll">
+                                {logs.length === 0 ? (
+                                    <span className="text-gray-600 italic">等待操作...</span>
+                                ) : (
+                                    logs.map((log, i) => (
+                                        <div key={i} className={log.includes("❌") || log.includes("⛔") ? "text-red-400 font-bold" : log.includes("⚠️") || log.includes("🛑") ? "text-yellow-400" : ""}>{log}</div>
+                                    ))
+                                )}
+                                <div ref={logsEndRef} />
+                            </div>
+                        </div>
+
+                        {/* 表格预览区 */}
+                        {fileData.length > 0 && (
+                            <div className="glass-panel rounded-2xl shadow-sm overflow-hidden border border-gray-200">
+                                <div className="p-4 border-b border-gray-100 bg-gray-50 flex justify-between items-center">
+                                    <h3 className="font-semibold text-gray-700 flex items-center gap-2">
+                                        <IconFileSpreadsheet className="w-5 h-5 text-green-600" />
+                                        数据预览
+                                    </h3>
+                                    <span className="text-xs text-gray-400">仅展示前 50 条</span>
+                                </div>
+                                <div className="overflow-x-auto max-h-[600px]">
+                                    <table className="w-full text-sm text-left">
+                                        <thead className="text-xs text-gray-700 uppercase bg-gray-100 sticky top-0 z-10">
+                                            <tr>
+                                                {headers.map((headerItem, i) => (
+                                                    <th key={i} className="px-6 py-3 font-bold whitespace-nowrap border-b border-gray-200">
+                                                        {headerItem}
+                                                    </th>
+                                                ))}
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            {fileData.slice(0, 50).map((row, rIndex) => (
+                                                <tr key={rIndex} className="bg-white border-b hover:bg-gray-50 transition-colors">
+                                                    {headers.map((headerItem, cIndex) => {
+                                                        const cellValue = row[cIndex] || "";
+                                                        const headerName = String(headerItem);
+                                                        const isTarget = ["卖点1", "卖点2", "卖点3", "短标题"].includes(headerName);
+                                                        
+                                                        return (
+                                                            <td key={cIndex} className={`px-6 py-4 whitespace-nowrap max-w-xs truncate ${isTarget ? 'text-purple-700 font-medium bg-purple-50/50' : 'text-gray-600'}`}>
+                                                                {cellValue}
+                                                            </td>
+                                                        );
+                                                    })}
+                                                </tr>
+                                            ))}
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+                        )}
+                    </main>
+                </div>
+            );
+        };
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
